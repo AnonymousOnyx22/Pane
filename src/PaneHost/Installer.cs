@@ -50,10 +50,19 @@ public static class Installer
         // 2. Ensure identity + pairing key exist.
         var cfg = HostConfig.LoadOrCreate();
 
-        // 3. Scheduled task: run at logon, highest privileges.
+        // 3. Scheduled task: run at logon, highest privileges. schtasks' defaults would kill the host after
+        //    72 hours and on battery power, so register it with those limits off and restart-on-failure on.
         Run("schtasks", $"/Delete /TN \"{TaskName}\" /F");
-        var create = Run("schtasks",
-            $"/Create /TN \"{TaskName}\" /TR \"\\\"{InstalledExe}\\\"\" /SC ONLOGON /RL HIGHEST /F");
+        var user = WindowsIdentity.GetCurrent().Name.Replace("'", "''");
+        var script =
+            $"$a = New-ScheduledTaskAction -Execute '{InstalledExe}'; " +
+            $"$t = New-ScheduledTaskTrigger -AtLogOn -User '{user}'; " +
+            $"$p = New-ScheduledTaskPrincipal -UserId '{user}' -LogonType Interactive -RunLevel Highest; " +
+            "$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries " +
+            "-DontStopIfGoingOnBatteries -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1); " +
+            $"Register-ScheduledTask -TaskName '{TaskName}' -Action $a -Trigger $t -Principal $p -Settings $s -Force -ErrorAction Stop";
+        var create = Run("powershell", "-NoProfile -NonInteractive -EncodedCommand " +
+            Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script)));
         Console.WriteLine(create.ok ? "  Scheduled task registered (runs at logon, elevated)."
                                      : "  WARNING: could not register scheduled task:\n" + create.output);
 

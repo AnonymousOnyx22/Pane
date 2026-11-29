@@ -34,16 +34,26 @@ public partial class GridView : UserControl
         RebuildPcs();
         RebuildFound();
         RefreshThisPc();
+        // A host left over from an older Pane is upgraded without being asked.
+        if (HostSetup.IsOutdated) Loaded += UpgradeOnce;
+    }
+
+    private void UpgradeOnce(object sender, RoutedEventArgs e)
+    {
+        Loaded -= UpgradeOnce;
+        ThisPc_Click(this, e);
     }
 
     private void RefreshThisPc()
     {
-        bool ready = HostSetup.IsInstalled;
+        bool outdated = HostSetup.IsOutdated;
+        bool ready = HostSetup.IsInstalled && !outdated;
         ThisPcBtn.Visibility = ready || !HostSetup.HasPayload ? Visibility.Collapsed : Visibility.Visible;
         ThisPcBtn.IsEnabled = true;
-        ThisPcBtn.Content = "Let this PC be controlled";
+        ThisPcBtn.Content = outdated ? "Update this PC's host" : "Let this PC be controlled";
         ThisPcText.Text = ready
             ? "This PC can be controlled from your other PCs. Open Pane there and it will show up on its own."
+            : outdated ? "This PC is running an older Pane host. Update it so your other PCs can connect."
             : "Want to control this PC from another one? Set it up once here, then open Pane on the other PC.";
     }
 

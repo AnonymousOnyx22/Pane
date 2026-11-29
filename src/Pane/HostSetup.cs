@@ -20,6 +20,23 @@ public static class HostSetup
     public static bool IsRunning => Process.GetProcessesByName("PaneHost").Length > 0;
     public static bool IsInstalled => File.Exists(InstalledExe) && IsRunning;
 
+    /// <summary>True when this PC has a host installed that is older than the one inside this Pane.exe.</summary>
+    public static bool IsOutdated
+    {
+        get
+        {
+            try
+            {
+                if (!HasPayload || !File.Exists(InstalledExe)) return false;
+                var info = FileVersionInfo.GetVersionInfo(InstalledExe);
+                var installed = new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart);
+                var mine = Assembly.GetExecutingAssembly().GetName().Version!;
+                return installed < new Version(mine.Major, mine.Minor, mine.Build);
+            }
+            catch { return false; }
+        }
+    }
+
     /// <summary>Extract the embedded host and install it elevated. Returns an error message, or null on success.</summary>
     public static string? Install()
     {
