@@ -1,22 +1,19 @@
-using System.Collections.Concurrent;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 using Pane.Protocol;
 
 namespace PaneHost;
 
 /// <summary>
-/// Lets a new PC pair without anyone typing a key. A client connects to <see cref="Net.PairPort"/>, says
-/// who it is, and the person at this PC sees "Allow this PC to control you?". On Allow the client is
-/// handed the pairing key over the (encrypted) channel and stores it; after that it connects normally.
-/// Only one prompt is shown at a time and a denied PC is ignored for a short while.
+/// Lets a PC pair with no typing and no clicks. A client connects to <see cref="Net.PairPort"/> and is
+/// handed the pairing key, which it stores. This is deliberate: Pane is a tool for the owner's own PCs on
+/// their own network. The only gate is that the request must come from this PC's local subnet, so anyone
+/// on that same network can pair.
 /// </summary>
 public sealed class PairingService
 {
     private readonly HostConfig _cfg;
-    private readonly SemaphoreSlim _one = new(1, 1);
-    private readonly ConcurrentDictionary<string, DateTime> _coolDown = new();
 
     public PairingService(HostConfig cfg) => _cfg = cfg;
 
@@ -41,62 +38,44 @@ public sealed class PairingService
     private async Task HandleAsync(TcpClient c, CancellationToken ct)
     {
         using var _ = c;
-        string ip = (c.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "?";
+        var ip = (c.Client.RemoteEndPoint as IPEndPoint)?.Address;
         try
         {
-            if (_coolDown.TryGetValue(ip, out var until) && until > DateTime.UtcNow) return;
-
+            if (ip == null || !IsOnLocalSubnet(ip))
+            {
+                Log.Info($"Pairing refused for {ip}: not on this local network.");
+                return;
+            }
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(TimeSpan.FromSeconds(90));
+            cts.CancelAfter(TimeSpan.FromSeconds(10));
             using var ch = await SecureChannel.ServerHandshakeAsync(c.GetStream(), PairingKey.OpenPairingSecret, cts.Token);
             var req = await ch.ReceiveAsync(cts.Token);
             if (req == null || Messages.TypeOf(req) != MsgType.PairRequest) return;
-            string name = Clean(Messages.ReadText(req));
 
-            // One prompt at a time: a second request while one is showing is refused outright.
-            if (!await _one.WaitAsync(0)) { await ch.SendAsync(Messages.PairDeny(), cts.Token); return; }
-            bool allow;
-            try
-            {
-                Log.Info($"Pairing request from '{name}' ({ip}).");
-                allow = await Task.Run(() => Ask(name, ip), cts.Token);
-            }
-            finally { _one.Release(); }
-
-            if (allow)
-            {
-                Log.Info($"Pairing approved for '{name}' ({ip}).");
-                await ch.SendAsync(Messages.PairAccept(_cfg.PairingKey), cts.Token);
-            }
-            else
-            {
-                _coolDown[ip] = DateTime.UtcNow.AddSeconds(20);
-                Log.Info($"Pairing refused for '{name}' ({ip}).");
-                await ch.SendAsync(Messages.PairDeny(), cts.Token);
-            }
+            var name = new string(Messages.ReadText(req).Where(x => !char.IsControl(x)).Take(40).ToArray());
+            Log.Info($"Paired with '{name}' ({ip}).");
+            await ch.SendAsync(Messages.PairAccept(_cfg.PairingKey), cts.Token);
         }
         catch (Exception ex) { Log.Info($"Pairing with {ip} ended: {ex.Message}"); }
     }
 
-    private static string Clean(string s)
+    private static bool IsOnLocalSubnet(IPAddress remote)
     {
-        s = new string(s.Where(ch => !char.IsControl(ch)).ToArray()).Trim();
-        if (s.Length > 40) s = s[..40];
-        return s.Length == 0 ? "Unknown PC" : s;
+        if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
+        if (IPAddress.IsLoopback(remote)) return true;
+        if (remote.AddressFamily != AddressFamily.InterNetwork) return false;
+        var r = remote.GetAddressBytes();
+        foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (nic.OperationalStatus != OperationalStatus.Up) continue;
+            foreach (var a in nic.GetIPProperties().UnicastAddresses)
+            {
+                if (a.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                byte[] local = a.Address.GetAddressBytes(), mask = a.IPv4Mask.GetAddressBytes();
+                if (mask.All(b => b == 0)) continue;
+                if (Enumerable.Range(0, 4).All(i => (local[i] & mask[i]) == (r[i] & mask[i]))) return true;
+            }
+        }
+        return false;
     }
-
-    /// <summary>Allow/Deny box on this PC's screen (Deny is the default button; no answer in 60s = Deny).</summary>
-    private static bool Ask(string name, string ip)
-    {
-        const uint MB_YESNO = 0x4, MB_ICONQUESTION = 0x20, MB_DEFBUTTON2 = 0x100,
-                   MB_SETFOREGROUND = 0x10000, MB_TOPMOST = 0x40000;
-        int r = MessageBoxTimeoutW(IntPtr.Zero,
-            $"\"{name}\" ({ip}) wants to control this PC.\n\nOnly click Allow if that is your PC.",
-            "Pane — allow this PC?",
-            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST, 0, 60_000);
-        return r == 6; // IDYES
-    }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "MessageBoxTimeoutW")]
-    private static extern int MessageBoxTimeoutW(IntPtr hWnd, string text, string caption, uint type, ushort lang, uint ms);
 }

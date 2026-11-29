@@ -53,10 +53,9 @@ public partial class RemoteView : UserControl, IDisposable
         ShowStatus("Connecting...", false);
         if (!Protocol.PairingKey.TryDecode(_pc.Key, out var key))
         {
-            // Not paired with this PC yet (or its key changed): ask it to allow us. The person at that PC
-            // clicks Allow once; nothing is typed.
+            // Not paired with this PC yet (or its key changed): fetch the key from it. Nothing to type or click.
             _pairing = true;
-            ShowStatus($"Click Allow on {_pc.Name} to connect this PC…", false);
+            ShowStatus($"Pairing with {_pc.Name}...", false);
             var (newKey, error) = await PairingClient.PairAsync(string.IsNullOrWhiteSpace(_pc.Host) ? _pc.Id : _pc.Host, _pairCts.Token);
             _pairing = false;
             if (_closed) return;

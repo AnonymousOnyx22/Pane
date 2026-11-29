@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Sockets;
 using Pane.Protocol;
@@ -27,7 +27,7 @@ if (args.Length > 3 && args[3].Equals("pair", StringComparison.OrdinalIgnoreCase
     await pt.ConnectAsync(host, Net.PairPort, pcts.Token);
     using var pch = await SecureChannel.ClientHandshakeAsync(pt.GetStream(), PairingKey.OpenPairingSecret, pcts.Token);
     await pch.SendAsync(Messages.PairRequest("LoopbackTest"), pcts.Token);
-    Console.WriteLine("Waiting for Allow on the host...");
+    Console.WriteLine("Waiting for the host...");
     var rep = await pch.ReceiveAsync(pcts.Token);
     if (rep != null && Messages.TypeOf(rep) == MsgType.PairAccept)
     {

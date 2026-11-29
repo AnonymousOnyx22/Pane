@@ -2,6 +2,6 @@
   <!-- One version for every project. Bump it for each release: Pane.exe upgrades an installed host
        that has an older version than this. -->
   <PropertyGroup>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
   </PropertyGroup>
 </Project>

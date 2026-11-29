@@ -24,7 +24,7 @@ files, handoff, measure. Running bin\ exes directly needs DOTNET_ROOT=%LOCALAPPD
 - docs/ - architecture notes
 
 ## Rules
-- Ports: TCP 48901 (session), UDP 48900 (discovery), TCP 48902 (pairing, Allow prompt on the host).
+- Ports: TCP 48901 (session), UDP 48900 (discovery), TCP 48902 (pairing: automatic, local subnet only, NO prompt by owner decision, do not add one).
 - Releases ship only Pane.exe. Bump Version in Directory.Build.props for each release (it drives host auto-upgrade). Pairing key is permanent in C:\ProgramData\PaneHost\config.json.
 - Host + client are x64, self-contained single-file. Host and client both carry a PerMonitorV2 DPI manifest.
 - AES-GCM nonces are per-direction counters with separate keys — never reuse a key+nonce; keep that invariant.

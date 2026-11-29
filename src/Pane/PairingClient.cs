@@ -7,8 +7,8 @@ using Pane.Protocol;
 namespace Pane;
 
 /// <summary>
-/// First-time pairing without typing: asks the host (on its pairing port) to allow this PC, and waits for
-/// the person at that PC to click Allow. On success the host's pairing key comes back for storage.
+/// First-time pairing without typing: gets the key from the host (on its pairing port).
+/// No clicks needed. The pairing key comes back for storage.
 /// </summary>
 public static class PairingClient
 {
@@ -31,7 +31,7 @@ public static class PairingClient
                     var key = Messages.ReadText(reply);
                     return PairingKey.TryDecode(key, out _) ? (key, "") : (null, "That PC sent an invalid key.");
                 case MsgType.PairDeny:
-                    return (null, "That PC said no (or nobody answered in time).");
+                    return (null, "That PC refused to pair.");
                 default:
                     return (null, "Unexpected reply from that PC.");
             }

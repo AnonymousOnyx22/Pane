@@ -69,10 +69,10 @@ public static class Installer
         // 4. Firewall rules.
         Run("netsh", "advfirewall firewall delete rule name=\"Pane Host TCP\"");
         Run("netsh", "advfirewall firewall delete rule name=\"Pane Host UDP\"");
-        Run("netsh", $"advfirewall firewall add rule name=\"Pane Host TCP\" dir=in action=allow protocol=TCP localport={Net.TcpPort}");
+        Run("netsh", $"advfirewall firewall add rule name=\"Pane Host TCP\" dir=in action=allow protocol=TCP localport={Net.TcpPort} remoteip=localsubnet");
         Run("netsh", $"advfirewall firewall add rule name=\"Pane Host UDP\" dir=in action=allow protocol=UDP localport={Net.DiscoveryPort}");
         Run("netsh", "advfirewall firewall delete rule name=\"Pane Host Pairing\"");
-        Run("netsh", $"advfirewall firewall add rule name=\"Pane Host Pairing\" dir=in action=allow protocol=TCP localport={Net.PairPort}");
+        Run("netsh", $"advfirewall firewall add rule name=\"Pane Host Pairing\" dir=in action=allow protocol=TCP localport={Net.PairPort} remoteip=localsubnet");
         Console.WriteLine($"  Firewall opened for TCP {Net.TcpPort}, {Net.PairPort} and UDP {Net.DiscoveryPort}.");
 
         // 4b. Show UAC prompts on the normal (capturable) desktop instead of the secure desktop, so admin

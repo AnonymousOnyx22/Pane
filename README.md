@@ -56,12 +56,12 @@ and the project under your user profile.
 2. On the PC you want to control, click **Let this PC be controlled** and approve the Windows prompt once.
    It installs the host to `C:\ProgramData\PaneHost`, starts it with Windows, and opens the firewall.
 3. On your other PC, open Pane. The first PC appears under **Found on your network**. Click it.
-4. A box pops up on the controlled PC: **Allow this PC?** Click **Allow** once. They are paired for good.
+   It connects by itself. Nothing to type or approve.
 
-Security: the host can move your mouse and keyboard, so it never accepts a new PC without that click. The
-permanent key behind it lives in `C:\ProgramData\PaneHost\config.json` and is handed over automatically on
-Allow. If a PC is reinstalled and its key changes, Pane just asks you to Allow again. Advanced: the **+** tile
-still accepts an address and a key by hand, and `PaneHost.exe --key` prints the key.
+Security: pairing is automatic, so **any device on the same local network can take control** of a controllable
+PC. Use this only on a network you trust, never on shared, school or public Wi-Fi. The key lives in
+`C:ProgramDataPaneHostnfig.json`; if a PC is reinstalled, Pane re-pairs by itself. The **+** tile
+also accepts an address by hand.
 
 ## Use the client
 Click a tile to connect. Close the tab to return to the grid.

@@ -54,7 +54,7 @@ public enum MsgType : byte
     HostClipDone = 67,  // string topLevelNames joined by '\n'
     // One-time pairing (only on Net.PairPort)
     PairRequest = 70,   // UTF-8 name of the PC asking to be paired (remainder)
-    PairAccept = 71,    // UTF-8 pairing key (remainder): the owner clicked Allow
+    PairAccept = 71,    // UTF-8 pairing key (remainder)
     PairDeny = 72,      // (none)
 }
 
